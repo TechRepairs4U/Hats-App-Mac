@@ -1,0 +1,24 @@
+macOS 2.3.2 installation refresh
+
+The selected HATS pack now supplies the current utility executables, overlays
+and matching configuration files. New utilities such as the HOC overlay are
+no longer skipped because an older app catalogue does not recognise them.
+Files in the pack replace their installed counterparts. Files belonging to
+unrelated games, ports, saves and excluded paths remain protected.
+
+Successful installs retain only bootloader/ini/android.ini and the older
+bootloader/ini/00-android.ini Android boot configuration names. The old
+bootloader/ini folder is no longer copied back after installing. New Hekate
+boot settings from the HATS pack remain in place. Failure recovery still
+restores the verified backup if installation fails.
+
+The old HOME Menu theme override at atmosphere/contents/0100000000001000 is
+backed up and removed, and an incoming copy is skipped, to avoid boot crashes
+after updates. Install a theme compatible with the new firmware afterwards.
+Other atmosphere/contents titles remain governed by the normal protection
+policy. Backups remain on the Desktop by default.
+
+Validation: current HATS.MM pack files checked byte for byte on fresh and
+deliberately stale temporary cards; synthetic HOC, Android-only boot settings,
+theme cleanup, unrelated-data preservation and failure recovery tests.
+No user's SD card was modified during development.

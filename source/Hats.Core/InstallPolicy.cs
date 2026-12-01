@@ -6,6 +6,10 @@ public sealed record InstallPlan(string[] Replace, string[] Copy, string[] Direc
 
 public static class InstallPolicy
 {
+    public const string HomeMenuTheme = "atmosphere/contents/0100000000001000";
+    public static bool IsAndroidConfig(string path) =>
+        Paths.Key(path) is "bootloader/ini/android.ini" or "bootloader/ini/00-android.ini";
+
     public static string[] LoadPreserved(string config)
     {
         var paths = new HashSet<string>(Catalog.Current.Defaults, StringComparer.OrdinalIgnoreCase);
@@ -35,7 +39,10 @@ public static class InstallPolicy
         if (!IsPack(source)) throw new InvalidDataException("Incomplete HATS pack: atmosphere/package3, bootloader and switch are required.");
         var protectedPaths = new HashSet<string>(Catalog.Current.Defaults.Select(Paths.Key));
         foreach (var path in preserve ?? []) { Paths.ValidateRelative(path); protectedPaths.Add(Paths.Key(path)); }
-        bool Excluded(string path) => protectedPaths.Any(p => Paths.Under(Paths.Key(path), p));
+        // Keep Android in place. Successful installs never restore old boot files.
+        foreach (var name in new[] { "bootloader/ini/android.ini", "bootloader/ini/00-android.ini" })
+            if (File.Exists(Paths.Checked(sd, name))) protectedPaths.Add(name);
+        bool Excluded(string path) => Paths.Under(Paths.Key(path), HomeMenuTheme) || protectedPaths.Any(p => Paths.Under(Paths.Key(path), p));
         var modules = new Dictionary<string, string>();
         var packContents = Paths.Checked(source, "atmosphere/contents");
         if (Directory.Exists(packContents) && !Excluded("atmosphere/contents"))
@@ -43,7 +50,7 @@ public static class InstallPolicy
             {
                 var relative = Paths.Relative(source, folder); var id = Path.GetFileName(folder).ToLowerInvariant();
                 if (Excluded(relative)) continue;
-                if (!Catalog.Current.Modules.ContainsKey(id) || !File.Exists(Paths.Checked(source, relative + "/exefs.nsp"))) { protectedPaths.Add(Paths.Key(relative)); continue; }
+                if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[0-9a-f]{16}$") || !File.Exists(Paths.Checked(source, relative + "/exefs.nsp"))) { protectedPaths.Add(Paths.Key(relative)); continue; }
                 modules[id] = relative;
                 foreach (var name in new[] { "romfs", "romfs.bin", "exefs", "cheats" }) protectedPaths.Add(Paths.Key(relative + "/" + name));
             }
@@ -73,58 +80,27 @@ public static class InstallPolicy
             return parts[0] + "/" + parts[1];
         }
         void Protect(string path, string reason) { protectedPaths.Add(Paths.Key(path)); automatic.TryAdd(path, reason); }
-        var identities = new Dictionary<string, AppIdentity>(); var existingOwners = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        // The selected, verified HATS archive defines its utility files. A stale
+        // name/author catalogue must not drop HOC, new overlays, or renamed apps.
         foreach (var relative in candidates)
         {
             var group = Owner(relative);
             if (Excluded(relative)) continue;
-            if (Catalog.Current.GameNames.Contains(AppIdentifier.Normalize(Path.GetFileNameWithoutExtension(relative)))) { Protect(group, "game, port or emulator name"); continue; }
-            var reason = group != relative ? AppIdentifier.GameFolderReason(Path.Combine(source, group)) : null;
-            if (reason != null) { Protect(group, reason); continue; }
-            var identity = AppIdentifier.Read(Path.Combine(source, relative));
-            if (identity == null) { Protect(group, "pack executable is not a recognised HATS utility"); continue; }
-            string target, groupTarget;
-            try { target = Paths.Checked(sd, relative); groupTarget = Paths.Checked(sd, group); }
-            catch (IOException) { Protect(group, "linked or conflicting existing path"); continue; }
-            if (group != relative && Paths.Exists(groupTarget))
+            if (Catalog.Current.GameNames.Contains(AppIdentifier.Normalize(Path.GetFileNameWithoutExtension(relative))))
+            { Protect(group, "game, port or emulator name"); continue; }
+            if (group != relative)
             {
-                existingOwners.TryAdd(group, false);
-                reason = AppIdentifier.GameFolderReason(groupTarget);
-                if (reason != null) { Protect(group, reason); continue; }
+                var reason = AppIdentifier.GameFolderReason(Paths.Checked(source, group))
+                    ?? AppIdentifier.GameFolderReason(Paths.Checked(sd, group));
+                if (reason != null) Protect(group, reason);
             }
-            if (Paths.Exists(target))
-            {
-                var previous = AppIdentifier.Read(target);
-                if (previous == null || previous.Utility != identity.Utility) { Protect(group, "existing executable is a game, port or unrecognised/different app"); continue; }
-                if (existingOwners.ContainsKey(group)) existingOwners[group] = true;
-            }
-            identities[relative] = identity;
         }
-        foreach (var (group, identified) in existingOwners)
-        {
-            if (Excluded(group)) continue;
-            if (!identified) { Protect(group, "existing folder has no matching recognised utility"); continue; }
-            try
-            {
-                if (Paths.Children(Path.Combine(sd, group)).Any(item => item.EndsWith(".nro", StringComparison.OrdinalIgnoreCase) && AppIdentifier.Read(item) == null)) Protect(group, "game or unrecognised launcher shares this folder");
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Protect(group, "existing folder could not be identified safely"); }
-        }
-        var managedApps = identities.Keys.Where(p => !Excluded(p)).Select(Paths.Key).ToHashSet();
+        var managedApps = candidates.Where(p => !Excluded(p)).Select(Paths.Key).ToHashSet();
         var managedDirs = managedApps.Select(p => p.Split('/')).Where(p => p.Length > 2).Select(p => p[1]).ToHashSet();
-        foreach (var relative in directories)
-        {
-            var parts = relative.Split('/');
-            if (parts.Length == 2 && parts[0].Equals("switch", StringComparison.OrdinalIgnoreCase) && !managedDirs.Contains(parts[1].ToLowerInvariant()) && !Excluded(relative))
-            {
-                var reason = AppIdentifier.GameFolderReason(Path.Combine(source, relative));
-                if (reason != null) Protect(relative, reason);
-            }
-        }
         var switchFolder = Paths.Checked(sd, "switch");
         if (Directory.Exists(switchFolder))
             foreach (var item in Paths.Children(switchFolder))
-                if (Directory.Exists(item) && !managedDirs.Contains(Path.GetFileName(item).ToLowerInvariant()))
+                if (Directory.Exists(item) && !directories.Any(p => Paths.Key(p) == "switch/" + Path.GetFileName(item).ToLowerInvariant()))
                 {
                     var relative = Paths.Relative(sd, item);
                     if (!Excluded(relative)) Protect(relative, "unrelated app, game or port folder");
@@ -152,6 +128,9 @@ public static class InstallPolicy
             else SelectReplacement(folder);
         }
         foreach (var relative in modules.Values) SelectReplacement(relative);
+        // Back up and remove the stale HOME Menu theme even when no pack file
+        // replaces it. Never reinstall an incoming theme for an old firmware.
+        if (Paths.Exists(Paths.Checked(sd, HomeMenuTheme))) replace.Add(HomeMenuTheme);
         var copies = new List<string>();
         foreach (var relative in incoming)
         {
@@ -159,7 +138,6 @@ public static class InstallPolicy
             var target = Paths.Checked(sd, relative);
             if (relative.StartsWith("switch/", StringComparison.OrdinalIgnoreCase) && Paths.Exists(target))
             {
-                if (!managedApps.Contains(Paths.Key(relative))) continue;
                 if (!File.Exists(target)) throw new IOException($"App file conflicts with an SD directory: {relative}");
                 replace.Add(relative);
             }

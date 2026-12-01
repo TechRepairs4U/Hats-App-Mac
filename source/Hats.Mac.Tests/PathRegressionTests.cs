@@ -37,7 +37,7 @@ public static class PathRegressionTests
             var protectedFiles = AddUserData(drive);
             var before = protectedFiles.ToDictionary(p => p, p => (Hash(Path.Combine(drive, p)), File.GetLastWriteTimeUtc(Path.Combine(drive, p))));
             Put(drive, "bootloader/old-only.bin", "obsolete");
-            Put(drive, "bootloader/ini/custom.ini", "user boot settings");
+            Put(drive, "bootloader/ini/android.ini", "user boot settings");
             Put(drive, "switch/JKSV/settings.ini", "user settings");
             Put(source, "atmosphere/package3", "updated core");
             Put(source, "new-root-file.bin", "new root file");
@@ -49,8 +49,8 @@ public static class PathRegressionTests
             Check(File.ReadAllText(Path.Combine(drive, "new-root-file.bin")) == "new root file", "New file was not installed");
             Check(!File.Exists(Path.Combine(drive, "bootloader/old-only.bin")), "Obsolete managed file remains");
             Check(File.Exists(Path.Combine(backup, "bootloader/old-only.bin")), "Obsolete file was not backed up");
-            Check(File.ReadAllText(Path.Combine(drive, "bootloader/ini/custom.ini")) == "user boot settings", "Boot settings changed");
-            Check(File.ReadAllText(Path.Combine(drive, "switch/JKSV/settings.ini")) == "user settings", "Utility settings changed");
+            Check(File.ReadAllText(Path.Combine(drive, "bootloader/ini/android.ini")) == "user boot settings", "Boot settings changed");
+            Check(File.ReadAllText(Path.Combine(drive, "switch/JKSV/settings.ini")) == "pack settings", "Utility settings changed");
             foreach (var (path, state) in before) {
                 Check(Hash(Path.Combine(drive, path)) == state.Item1 && File.GetLastWriteTimeUtc(Path.Combine(drive, path)) == state.Item2, "Protected data changed: " + path);
                 Check(!File.Exists(Path.Combine(backup, path)), "Protected data entered backup: " + path);

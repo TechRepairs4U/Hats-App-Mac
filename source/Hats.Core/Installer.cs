@@ -78,6 +78,8 @@ public sealed class Installer
         log?.Invoke($"Updating {plan.Sysmodules.Length} identified HATS sysmodules. Games, mods, ports and console backups are protected.");
         foreach (var (path, reason) in plan.AutomaticallyPreserved.Take(20)) log?.Invoke($"Skipping {path}: {reason}.");
         if (plan.AutomaticallyPreserved.Count > 20) log?.Invoke($"{plan.AutomaticallyPreserved.Count - 20} more unrelated paths are protected.");
+        if (plan.Replace.Contains(InstallPolicy.HomeMenuTheme))
+            log?.Invoke("Backing up and removing the old HOME Menu theme (0100000000001000) to prevent update boot crashes.");
         Directory.CreateDirectory(backup);
         File.WriteAllText(Path.Combine(backup, "HATS-recovery-plan.json"), JsonSerializer.Serialize(new { Target = sd, CreatedUtc = DateTime.UtcNow, Plan = plan, GitHubExclusions = exclusions }, new JsonSerializerOptions { WriteIndented = true }));
         if (exclusions != null) File.WriteAllText(Path.Combine(backup, "HATS-exclusions-used.json"), exclusions.Json);
@@ -103,8 +105,7 @@ public sealed class Installer
                 validateTarget?.Invoke(); var relative = plan.Copy[i]; CopyFile(Paths.Checked(source, relative), Paths.Checked(sd, relative));
                 progress?.Invoke(new("Installing", 35 + (i + 1) * 60d / Math.Max(1, plan.Copy.Length), false));
             }
-            var savedIni = Paths.Checked(backup, "bootloader/ini");
-            if (Directory.Exists(savedIni)) { validateTarget?.Invoke(); log?.Invoke("Restoring your bootloader settings."); VerifiedFiles.CopyTree(backup, savedIni, sd, Paths.Checked(sd, "bootloader/ini")); }
+            log?.Invoke("Pack files installed. Only the Android boot configuration was preserved; no old bootloader files were restored.");
             File.WriteAllText(Path.Combine(backup, "INSTALL-COMPLETE.txt"), "HATS installation completed at " + DateTime.UtcNow.ToString("O"));
         }
         catch (Exception failure)
