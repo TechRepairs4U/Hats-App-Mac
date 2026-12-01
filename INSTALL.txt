@@ -1,4 +1,4 @@
-MAGIC MONKEI HATS — macOS 2.3.1
+MAGIC MONKEI HATS — macOS 2.3.2
 
 One app for Apple Silicon (M-series) and Intel Macs running macOS 14 or later.
 The .NET runtime is included. Python and .NET do not need to be installed.
@@ -35,8 +35,13 @@ are retained in Application Support/MagicMonkeiHATS/Updates/*/update.log.
 
 HATS packs and the current protection list come from TechRepairs4U/HATS.
 Protected games, ports and mods are skipped during backup, deletion and copy.
-Only recognised HATS files are replaced. Invalid or unavailable protection
-data stops the operation before changes. The exact list is saved in the backup.
+The selected pack's utility files and settings replace their old versions,
+including HOC. Only Android's bootloader/ini/android.ini or 00-android.ini is
+retained from the old boot configuration; other boot INIs are not copied back.
+The old HOME Menu theme (atmosphere/contents/0100000000001000) is backed up
+and removed to prevent update boot crashes. Reinstall a compatible theme later.
+Invalid or unavailable protection data stops the operation before changes.
+The exact list is saved in the backup.
 
 Options > Format SD card shows a red caution and opens macOS Disk Utility.
 HATS does not start an erase. Formatting erases every file and partition on

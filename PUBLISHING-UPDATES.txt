@@ -8,7 +8,7 @@ Exact asset name: Magic-Monkei-HATS-Universal.dmg
    packaging/build-universal.py (CFBundleShortVersionString and CFBundleVersion).
 2. Run the universal Mac workflow. Both architecture builds, UI checks,
    packaged startup checks and real update-staging checks must pass.
-3. Create a stable GitHub release with a matching v2.3.1 or macos-v2.3.1 tag.
+3. Create a stable GitHub release with a tag matching the app version (macos-v2.3.2 for this build).
    Upload the verified universal DMG with the exact asset name above.
    GitHub must provide its sha256 asset digest. Upload SHA256.txt as well.
 4. Only publish after reviewing the build. Drafts and prereleases are ignored.

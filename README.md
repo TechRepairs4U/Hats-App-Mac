@@ -1,6 +1,6 @@
 See INSTALL-REFRESH.txt for the 2.3.2 HOC, boot-configuration and HOME Menu theme fixes.
 
-# Magic Monkei HATS for macOS 2.3.1
+# Magic Monkei HATS for macOS 2.3.2
 
 Compact C# desktop app for Apple Silicon and Intel Macs. One universal DMG contains one app with both native runtimes; macOS selects the correct architecture automatically. Requires macOS 14 or later. Python and .NET are bundled dependencies only where needed during development; users do not need either installed.
 
