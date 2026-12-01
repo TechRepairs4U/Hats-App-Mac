@@ -7,10 +7,14 @@ import plistlib
 import shutil
 import subprocess
 import tarfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "Magic Monkei HATS"
 EXE = "MagicMonkeiHATS"
+VERSION = ET.parse(ROOT / "source/Hats.Mac/Hats.Mac.csproj").findtext(".//Version")
+if not VERSION:
+    raise RuntimeError("The app project must declare its release version.")
 
 def run(*args):
     print("+", " ".join(map(str, args)), flush=True)
@@ -66,8 +70,8 @@ def build(inputs, output):
             "CFBundleExecutable": EXE,
             "CFBundleIconFile": "AppIcon.icns",
             "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": "2.3.1",
-            "CFBundleVersion": "2.3.1",
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
             "CFBundleSupportedPlatforms": ["MacOSX"],
             "LSMinimumSystemVersion": "14.0",
             "LSArchitecturePriority": ["arm64", "x86_64"],
