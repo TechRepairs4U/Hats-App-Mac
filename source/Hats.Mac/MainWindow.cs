@@ -109,7 +109,7 @@ public sealed class MainWindow : Window
         drives.ItemsSource=new[]{new MacVolume("/Volumes/SWITCH","SWITCH","disk4s1","preview","msdos",128L<<30,76L<<30)};drives.SelectedIndex=0;
         packs.ItemsSource=new[]{new PackAsset(1,"HATS.MM.zip","https://github.com/TechRepairs4U/HATS/releases",217676363,null,"")};packs.SelectedIndex=0;
         releaseTitle.Text="HATS 23.0.1";releaseDetail.Text="3 ZIP packs available · Checked 05:27";status.Text="Choose a drive and a pack to begin.";install.IsEnabled=false;
-        PreviewLog("HATS Installer 2.3.1 started on macOS.");PreviewLog("SD card detected: SWITCH · FAT32 · 128 GB");PreviewLog("Latest HATS release loaded. Ready when you are.");
+        PreviewLog("HATS Installer 2.3.2 started on macOS.");PreviewLog("SD card detected: SWITCH · FAT32 · 128 GB");PreviewLog("Latest HATS release loaded. Ready when you are.");
     }
     public void PreviewLog(string message){if(!PreviewMode)throw new InvalidOperationException();AppendLog(message);}
     void Controls(){var locked=busy||dialogOpen||checkingUpdate;install.IsEnabled=!PreviewMode&&!locked&&!scanning&&!fetching&&release!=null&&drives.SelectedItem is MacVolume&&packs.SelectedItem is PackAsset;drives.IsEnabled=packs.IsEnabled=options.IsEnabled=info.IsEnabled=!locked;refreshDrive.IsEnabled=!locked&&!scanning;refreshRelease.IsEnabled=!locked&&!fetching;}
@@ -147,7 +147,7 @@ public sealed class MainWindow : Window
         var content=Stack(Text(title,20),body,buttons);content.Margin=new Thickness(20);content.Spacing=15;dialog.Content=new ScrollViewer{Content=content};
         try{await dialog.ShowDialog(this);return result;}finally{dialogOpen=false;Controls();}
     }
-    async Task ProtectionDetails()=>await Dialog("Info",Text($"Magic Monkei HATS Installer {CurrentVersion.ToString(3)}\n\nBefore every install, the app checks the latest protection list and creates a verified backup on your Mac. Games, ports and mods in protected paths stay in place. Only recognised HATS files are replaced. Empty SD cards are supported.\n\nApp updates are separate from HATS packs. Use Options → Check for app updates.",14));
+    async Task ProtectionDetails()=>await Dialog("Info",Text($"Magic Monkei HATS Installer {CurrentVersion.ToString(3)}\n\nBefore every install, the app checks the latest protection list and creates a verified backup on your Mac. Games, ports and mods in protected paths stay in place. Files supplied by the selected HATS pack replace old versions. Only Android boot config is retained; the old HOME Menu theme is backed up and removed to prevent update crashes. Empty SD cards are supported.\n\nApp updates are separate from HATS packs. Use Options → Check for app updates.",14));
     async Task ChooseBackup()
     {
         var folders=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Choose where to save HATS backups",AllowMultiple=false});
