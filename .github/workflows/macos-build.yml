@@ -1,127 +1,39 @@
-name: Build universal Magic Monkei HATS DMG
+name: Verify existing 2.3.2 DMG on Apple Silicon
 on:
-  push:
-    branches: [main]
-    paths: ['source/**', 'packaging/**', '.github/workflows/macos-build.yml', 'INSTALL.txt', 'global.json']
-  pull_request:
-    branches: [main]
-    paths: ['source/**', 'packaging/**', '.github/workflows/macos-build.yml', 'INSTALL.txt', 'global.json']
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: macos-${{ github.ref }}
-  cancel-in-progress: false
+  actions: read
 jobs:
-  build:
-    name: Test and build ${{ matrix.rid }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: macos-15, rid: osx-arm64}
-          - {runner: macos-15-intel, rid: osx-x64}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - name: Retain test fixtures in this build workspace
-        run: echo "HATS_TEST_ROOT=$RUNNER_TEMP/hats-tests" >> "$GITHUB_ENV"
-      - name: Test protections, rollback and Mac card checks
-        run: dotnet run --project source/Hats.Mac.Tests -c Release
-      - name: Render and check compact window
-        run: dotnet run --project source/Hats.Mac.Tests -c Release -- --render
-      - name: Compile self-contained native app
-        run: dotnet publish source/Hats.Mac -c Release -r '${{ matrix.rid }}' --self-contained true -o '${{ runner.temp }}/publish'
-      - name: Check native mount API and app startup
-        run: |
-          "$RUNNER_TEMP/publish/MagicMonkei.HATS" --native-smoke
-          "$RUNNER_TEMP/publish/MagicMonkei.HATS" --startup-check "$RUNNER_TEMP/hats-tests/native-startup.json"
-      - name: Preserve executable permissions in build payload
-        run: |
-          mkdir -p "$RUNNER_TEMP/payload"
-          tar -czf "$RUNNER_TEMP/payload/${{ matrix.rid }}.tar.gz" -C "$RUNNER_TEMP/publish" .
-          template=$(find "$DOTNET_ROOT/packs" "$HOME/.nuget/packages" -path '*/10.*/runtimes/${{ matrix.rid }}/native/apphost' -type f | sort | tail -1)
-          test -n "$template"
-          cp "$template" "$RUNNER_TEMP/payload/apphost-template-${{ matrix.rid }}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: runtime-${{ matrix.rid }}
-          path: ${{ runner.temp }}/payload/*
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: checks-${{ matrix.rid }}
-          path: |
-            ${{ runner.temp }}/hats-tests/*.png
-            ${{ runner.temp }}/hats-tests/*.json
-          retention-days: 30
-  package:
-    needs: build
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: runtime-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/inputs
-      - run: python -m pip install ds_store==1.3.1
-      - name: Create universal app and real compressed DMG
-        run: python packaging/build-universal.py --inputs "$RUNNER_TEMP/inputs" --output "$RUNNER_TEMP/universal"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: universal-dmg-candidate
-          path: |
-            ${{ runner.temp }}/universal/Magic-Monkei-HATS-Universal.dmg
-            ${{ runner.temp }}/universal/SHA256.txt
-            ${{ runner.temp }}/universal/INSTALL.txt
-          retention-days: 14
   verify:
-    needs: package
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 3aa2485f528518820fd90a9d9ea2c8ac75247f05
       - uses: actions/download-artifact@v4
         with:
           name: universal-dmg-candidate
+          run-id: 46772052712
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/dmg
-      - name: Launch exact DMG natively on this Mac
+      - name: Verify the exact release candidate and Apple Silicon architecture
+        run: |
+          test "$(uname -m)" = arm64
+          cd "$RUNNER_TEMP/dmg"
+          echo 'd62136c95129f5706ecc92eca129e19b4c931eedf675cdd38ffe6a88a3fe2b25  Magic-Monkei-HATS-Universal.dmg' | shasum -a 256 -c -
+      - name: Launch and validate the unchanged DMG
         run: python3 packaging/verify-dmg.py "$RUNNER_TEMP/dmg/Magic-Monkei-HATS-Universal.dmg" "$RUNNER_TEMP/verified"
       - uses: actions/upload-artifact@v4
         with:
-          name: packaged-startup-${{ matrix.runner }}
+          name: packaged-startup-macos-26
           path: |
             ${{ runner.temp }}/verified/startup.json
             ${{ runner.temp }}/verified/update-check/update-validation.json
           retention-days: 30
-  deliver:
-    needs: verify
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: universal-dmg-candidate
-          path: ready
       - uses: actions/upload-artifact@v4
         with:
           name: Magic-Monkei-HATS-Universal-macOS
-          path: ready/*
+          path: ${{ runner.temp }}/dmg/*
           retention-days: 90
-
